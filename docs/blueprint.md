@@ -2,7 +2,7 @@
 
 ## Core Features:
 
-- City List Display: Display a list of 5 hardcoded cities with basic weather info (city name, temperature, and weather icon).
+- City List Display: Display a list of 5 cities with basic weather info (city name, temperature, and weather icon).
 - Weather Data Fetching: Fetch weather data for each city using a free weather API and React Query.
 - Custom Hook: Implement a custom hook to encapsulate weather data fetching logic.
 - Detailed Weather Page: Route users to a second page displaying detailed weather information for the selected city.

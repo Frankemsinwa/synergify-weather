@@ -68,12 +68,16 @@ const BASE_URL = 'https://api.weatherapi.com/v1';
 
 
 async function fetchWeather(city: string) {
+    if (!API_KEY) {
+        throw new Error("WEATHER_API_KEY is not set in environment variables.");
+    }
     const response = await fetch(`${BASE_URL}/current.json?key=${API_KEY}&q=${city}`);
     if (!response.ok) {
         // Return null or a more specific error object if the city is not found or there's an API error
         if (response.status === 400) {
-            console.error(`City not found: ${city}`);
-            return null;
+            const errorData = await response.json();
+            console.error(`API Error for ${city}:`, errorData.error.message);
+            throw new Error(`Could not find weather for ${city}.`);
         }
         throw new Error(`Weather API request failed with status ${response.status}`);
     }
@@ -85,7 +89,11 @@ export async function getWeatherForCities(): Promise<BasicWeatherInfo[]> {
   const weatherData = await Promise.all(
     CITIES.map(async (city) => {
         try {
-            return await getWeatherForCity(city);
+            // We only need basic info for the list page
+            const detailedWeather = await getWeatherForCity(city);
+            if (!detailedWeather) return null;
+            const { city: cityName, temperature, condition } = detailedWeather;
+            return { city: cityName, temperature, condition };
         } catch (error) {
             console.error(`Failed to fetch weather for ${city}`, error);
             return null;
@@ -94,8 +102,7 @@ export async function getWeatherForCities(): Promise<BasicWeatherInfo[]> {
   );
   
   // Filter out null results for cities that couldn't be fetched
-  return weatherData.filter((data): data is DetailedWeatherInfo => data !== null)
-    .map(({ city, temperature, condition }) => ({ city, temperature, condition }));
+  return weatherData.filter((data): data is BasicWeatherInfo => data !== null);
 }
 
 export async function getWeatherForCity(city: string): Promise<DetailedWeatherInfo | null> {

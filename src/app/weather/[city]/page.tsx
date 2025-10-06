@@ -1,4 +1,6 @@
-import { notFound } from 'next/navigation';
+"use client";
+
+import { useParams, notFound } from 'next/navigation';
 import Link from 'next/link';
 import {
   Card,
@@ -10,23 +12,34 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
-import { getWeatherForCity } from '@/lib/weather';
 import { WeatherIcon } from '@/components/WeatherIcon';
 import { AnimatedPage } from '@/components/AnimatedPage';
 import { ArrowLeft, Thermometer, Wind, Droplets } from 'lucide-react';
+import { useWeather } from '@/hooks/useWeather';
+import Loading from './loading';
 
-type WeatherDetailPageProps = {
-  params: {
-    city: string;
-  };
-};
+export default function WeatherDetailPage() {
+  const params = useParams();
+  const city = decodeURIComponent(params.city as string);
+  const { weather, isLoading, error } = useWeather(city);
 
-export default async function WeatherDetailPage({ params }: WeatherDetailPageProps) {
-  const city = decodeURIComponent(params.city);
-  const weather = await getWeatherForCity(city);
+  if (isLoading) {
+    return <Loading />;
+  }
 
-  if (!weather) {
-    notFound();
+  if (error || !weather) {
+    // Basic error display, you could make this more sophisticated
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen">
+        <p className="text-destructive mb-4">{error || "Weather data not found."}</p>
+        <Button asChild variant="ghost">
+          <Link href="/">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Cities
+          </Link>
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -78,12 +91,4 @@ export default async function WeatherDetailPage({ params }: WeatherDetailPagePro
       </main>
     </AnimatedPage>
   );
-}
-
-export async function generateStaticParams() {
-    // This is not in lib/weather.ts to avoid circular dependencies if it were to grow
-    const CITIES = ['Lagos', 'London', 'Johannesburg', 'New York', 'Tokyo'];
-    return CITIES.map((city) => ({
-        city: city,
-    }));
 }
