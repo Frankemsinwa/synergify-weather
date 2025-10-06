@@ -1,4 +1,54 @@
-export type WeatherCondition = 'Sunny' | 'Partly cloudy' | 'Cloudy' | 'Rain' | 'Snow';
+export type WeatherCondition =
+  | 'Sunny'
+  | 'Partly cloudy'
+  | 'Cloudy'
+  | 'Overcast'
+  | 'Mist'
+  | 'Patchy rain possible'
+  | 'Patchy snow possible'
+  | 'Patchy sleet possible'
+  | 'Patchy freezing drizzle possible'
+  | 'Thundery outbreaks possible'
+  | 'Blowing snow'
+  | 'Blizzard'
+  | 'Fog'
+  | 'Freezing fog'
+  | 'Patchy light drizzle'
+  | 'Light drizzle'
+  | 'Freezing drizzle'
+  | 'Heavy freezing drizzle'
+  | 'Patchy light rain'
+  | 'Light rain'
+  | 'Moderate rain at times'
+  | 'Moderate rain'
+  | 'Heavy rain at times'
+  | 'Heavy rain'
+  | 'Light freezing rain'
+  | 'Moderate or heavy freezing rain'
+  | 'Light sleet'
+  | 'Moderate or heavy sleet'
+  | 'Patchy light snow'
+  | 'Light snow'
+  | 'Patchy moderate snow'
+  | 'Moderate snow'
+  | 'Patchy heavy snow'
+  | 'Heavy snow'
+  | 'Ice pellets'
+  | 'Light rain shower'
+  | 'Moderate or heavy rain shower'
+  | 'Torrential rain shower'
+  | 'Light sleet showers'
+  | 'Moderate or heavy sleet showers'
+  | 'Light snow showers'
+  | 'Moderate or heavy snow showers'
+  | 'Light showers of ice pellets'
+  | 'Moderate or heavy showers of ice pellets'
+  | 'Patchy light rain with thunder'
+  | 'Moderate or heavy rain with thunder'
+  | 'Patchy light snow with thunder'
+  | 'Moderate or heavy snow with thunder'
+  | 'Clear';
+
 
 export interface BasicWeatherInfo {
   city: string;
@@ -13,27 +63,57 @@ export interface DetailedWeatherInfo extends BasicWeatherInfo {
 }
 
 const CITIES = ['Lagos', 'London', 'Johannesburg', 'New York', 'Tokyo'];
+const API_KEY = process.env.WEATHER_API_KEY;
+const BASE_URL = 'https://api.weatherapi.com/v1';
 
-const MOCK_DATA: DetailedWeatherInfo[] = [
-  { city: 'Lagos', temperature: 29, condition: 'Partly cloudy', feelsLike: 34, humidity: 80, windSpeed: 15 },
-  { city: 'London', temperature: 15, condition: 'Rain', feelsLike: 13, humidity: 85, windSpeed: 20 },
-  { city: 'Johannesburg', temperature: 18, condition: 'Sunny', feelsLike: 18, humidity: 40, windSpeed: 10 },
-  { city: 'New York', temperature: 22, condition: 'Cloudy', feelsLike: 22, humidity: 60, windSpeed: 12 },
-  { city: 'Tokyo', temperature: 25, condition: 'Partly cloudy', feelsLike: 27, humidity: 70, windSpeed: 18 },
-];
 
-const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
+async function fetchWeather(city: string) {
+    const response = await fetch(`${BASE_URL}/current.json?key=${API_KEY}&q=${city}`);
+    if (!response.ok) {
+        // Return null or a more specific error object if the city is not found or there's an API error
+        if (response.status === 400) {
+            console.error(`City not found: ${city}`);
+            return null;
+        }
+        throw new Error(`Weather API request failed with status ${response.status}`);
+    }
+    const data = await response.json();
+    return data;
+}
 
 export async function getWeatherForCities(): Promise<BasicWeatherInfo[]> {
-  await wait(1000); 
-  return MOCK_DATA.map(({ city, temperature, condition }) => ({ city, temperature, condition }));
+  const weatherData = await Promise.all(
+    CITIES.map(async (city) => {
+        try {
+            return await getWeatherForCity(city);
+        } catch (error) {
+            console.error(`Failed to fetch weather for ${city}`, error);
+            return null;
+        }
+    })
+  );
+  
+  // Filter out null results for cities that couldn't be fetched
+  return weatherData.filter((data): data is DetailedWeatherInfo => data !== null)
+    .map(({ city, temperature, condition }) => ({ city, temperature, condition }));
 }
 
 export async function getWeatherForCity(city: string): Promise<DetailedWeatherInfo | null> {
-  await wait(500);
-  const cityNameDecoded = decodeURIComponent(city);
-  const cityData = MOCK_DATA.find(c => c.city.toLowerCase() === cityNameDecoded.toLowerCase());
-  return cityData || null;
+    const cityNameDecoded = decodeURIComponent(city);
+    const data = await fetchWeather(cityNameDecoded);
+
+    if (!data) {
+        return null;
+    }
+    
+    return {
+        city: data.location.name,
+        temperature: Math.round(data.current.temp_c),
+        condition: data.current.condition.text as WeatherCondition,
+        feelsLike: Math.round(data.current.feelslike_c),
+        humidity: data.current.humidity,
+        windSpeed: Math.round(data.current.wind_kph),
+    };
 }
 
 export function getCities(): string[] {
