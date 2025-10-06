@@ -1,1 +1,2 @@
-my synergify test project
+my synergify test project 
+to test my experise
